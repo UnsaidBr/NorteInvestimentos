@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseCsv, digits, Row } from './csv';
-import { addStatementRows, CompanySummary, Filing, isRelevant, listingsFromFca, Listing, pickFilings, Statement, summarize } from './companies';
+import { addStatementRows, CompanySummary, Filing, Flows, isRelevant, listingsFromFca, Listing, pickFilings, Statement, summarize } from './companies';
 import { classify, distributions, foldInformes, FundRecord, tickerFromIsin } from './fiis';
 import { BrapiQuote, cvmUrls, download, fetchBrapiList, unzipText } from './sources';
 import { buildFii, buildStock, GeneratedFii, GeneratedStock } from './indicators';
@@ -98,6 +98,31 @@ async function loadFunds(year: number): Promise<Map<string, FundRecord>> {
   return funds;
 }
 
+/** Tickers conferidos nos logs a cada execução */
+const SAMPLE = ['PETR4', 'VALE3', 'ITUB4', 'BBAS3', 'TAEE11', 'BBSE3', 'MXRF11', 'HGLG11', 'KNRI11'];
+
+const fmt = (n: number | null | undefined) => (n == null ? '-' : Math.abs(n) >= 1e6 ? `${(n / 1e9).toFixed(2)}bi` : String(n));
+const flowsText = (f?: Flows) =>
+  f ? `${f.start ?? ''}..${f.end ?? ''} rec ${fmt(f.revenue)} ebit ${fmt(f.ebit)} da ${fmt(f.depreciation)} ll ${fmt(f.netIncome)} div ${fmt(f.dividendsPaid)}` : '-';
+
+function describeStock(
+  ticker: string,
+  listing: Listing,
+  summary: CompanySummary | undefined,
+  quote: BrapiQuote | undefined,
+  result: GeneratedStock | { skip: string }
+): string {
+  const head = 'skip' in result ? `IGNORADO: ${result.skip}` : `pl ${result.pl} pvp ${result.pvp} dy ${result.dy} roe ${result.roe}`;
+  const q = quote ? `preço ${quote.close} mc ${fmt(quote.market_cap)} brapi "${quote.name ?? ''}"` : 'sem cotação';
+  if (!summary) return `${ticker} | ${head} | ${q} | sem resumo CVM | tickers ${listing.tickers.join(',')}`;
+  const p = summary.parts;
+  return (
+    `${ticker} | ${head} | ${q} | ${summary.basis} fin=${summary.financial} | ll ${fmt(summary.netIncome)} rec ${fmt(summary.revenue)} ` +
+    `pl ${fmt(summary.equity)} div ${fmt(summary.dividendsPaid)} ebitda ${fmt(summary.ebitda)} dl ${fmt(summary.netDebt)} | ` +
+    `anual: ${flowsText(p?.annual)} | ytd: ${flowsText(p?.ytd)} | ytd ant: ${flowsText(p?.ytdPrevious)} | balanço ${p?.balanceDate} con=${p?.consolidated}`
+  );
+}
+
 function median(values: number[]): number | null {
   const v = values.filter((x) => Number.isFinite(x)).sort((a, b) => a - b);
   if (v.length === 0) return null;
@@ -131,11 +156,13 @@ async function main() {
 
   const stocks: GeneratedStock[] = [];
   const skipped: Record<string, number> = {};
+  const diagnostics = new Map<string, string>();
   for (const listing of listings.values()) {
     const summary = summaries.get(listing.cnpj);
     for (const ticker of listing.tickers) {
       const quote = quotes.get(ticker);
       const result = buildStock(ticker, listing, summary, quote);
+      if (SAMPLE.includes(ticker)) diagnostics.set(ticker, describeStock(ticker, listing, summary, quote, result));
       if ('skip' in result) skipped[result.skip] = (skipped[result.skip] ?? 0) + 1;
       else stocks.push(result);
     }
@@ -152,6 +179,18 @@ async function main() {
     const ticker = tickerFromIsin(fund.isin);
     if (!ticker || seen.has(ticker)) continue;
     const result = buildFii(ticker, fund, classify(fund), distributions(fund), quotes.get(ticker));
+    if (SAMPLE.includes(ticker)) {
+      const g = fund.rawGeral ?? {};
+      diagnostics.set(
+        ticker,
+        `${ticker} | ${'skip' in result ? `IGNORADO: ${result.skip}` : `pvp ${result.pvp} dy ${result.dy12m} ult ${result.lastDividend} seg ${result.segment}/${result.type}`} | ` +
+          `brapi "${quotes.get(ticker)?.name ?? '-'}" | ` +
+          Object.entries(g)
+            .filter(([k]) => !/CNPJ|Data_Referencia|Versao|Endereco|Telefone|Email|Site|Logradouro|Bairro|Cidade|CEP|UF|Complemento|Numero/i.test(k))
+            .map(([k, v]) => `${k}=${v}`)
+            .join('; ')
+      );
+    }
     if ('skip' in result) skippedFii[result.skip] = (skippedFii[result.skip] ?? 0) + 1;
     else {
       fiis.push(result);
@@ -162,8 +201,12 @@ async function main() {
   log(`FIIs: ${fiis.length} com indicadores; ignorados: ${JSON.stringify(skippedFii)}`);
 
   // Resumo para conferência
-  const sample = ['PETR3', 'PETR4', 'VALE3', 'ITUB4', 'BBAS3', 'WEGE3', 'TAEE11', 'BBSE3', 'MGLU3', 'MXRF11', 'HGLG11', 'KNRI11', 'XPML11'];
-  const pick = new Map([...stocks, ...fiis].map((x) => [x.ticker, x] as const));
+  for (const t of SAMPLE) {
+    if (diagnostics.has(t)) continue;
+    const q = quotes.get(t);
+    const inListing = [...listings.values()].some((l) => l.tickers.includes(t));
+    diagnostics.set(t, `${t} | AUSENTE | no FCA: ${inListing} | cotação: ${q ? `${q.close} mc ${q.market_cap} "${q.name}"` : 'não'}`);
+  }
   const report = {
     stocks: stocks.length,
     fiis: fiis.length,
@@ -175,12 +218,16 @@ async function main() {
       fiiPvp: median(fiis.map((f) => f.pvp)),
       fiiDy: median(fiis.map((f) => f.dy12m)),
     },
-    amostra: sample.map((t) => pick.get(t) ?? { ticker: t, ausente: true }),
   };
   console.log(JSON.stringify(report, null, 2));
+  const lines = SAMPLE.map((t) => diagnostics.get(t)!);
+  for (const l of lines) console.log(l);
   if (process.env.GITHUB_ACTIONS) {
-    // Anotação visível na aba "Checks" do GitHub, útil para revisar sem baixar os arquivos
-    console.log(`::notice title=Resumo dos dados::${JSON.stringify(report).replace(/%/g, '%25').replace(/\n/g, '%0A')}`);
+    // Anotações na aba "Checks" do GitHub (até ~4 KB cada), para revisar sem baixar os arquivos
+    const notice = (title: string, text: string) =>
+      console.log(`::notice title=${title}::${text.slice(0, 3900).replace(/%/g, '%25').replace(/\r/g, '').replace(/\n/g, '%0A')}`);
+    notice('Resumo dos dados', JSON.stringify(report));
+    lines.forEach((l, i) => notice(`Amostra ${i + 1}`, l));
   }
 
   if (stocks.length < MIN_STOCKS || fiis.length < MIN_FIIS) {

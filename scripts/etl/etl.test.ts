@@ -221,4 +221,5 @@ test('CSV em Latin-1 e nomes', () => {
   assert.equal(prettyName('PETROLEO BRASILEIRO S.A. PETROBRAS'), 'Petroleo Brasileiro Petrobras');
   assert.equal(prettyName('BANCO DO BRASIL S.A.'), 'Banco do Brasil');
   assert.equal(prettyFundName('KINEA RENDA IMOBILIÁRIA FUNDO DE INVESTIMENTO IMOBILIÁRIO - FII'), 'Kinea Renda Imobiliária');
+  assert.equal(prettyFundName('FII MAXI RENDA RL'), 'Maxi Renda');
 });

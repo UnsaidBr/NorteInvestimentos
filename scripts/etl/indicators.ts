@@ -74,6 +74,7 @@ export function prettyFundName(raw: string): string {
     .replace(/FUNDO DE INVESTIMENTO IMOBILI[AÁ]RIO/gi, '')
     .replace(/FDO\.? INV\.? IMOB\.?/gi, '')
     .replace(/RESPONSABILIDADE LIMITADA/gi, '')
+    .replace(/\bRL\b/gi, '')
     .replace(/\bFII\b/gi, '')
     .replace(/[-–]\s*(?=[-–]|$)/g, '')
     .replace(/^\s*[-–]\s*/, '')

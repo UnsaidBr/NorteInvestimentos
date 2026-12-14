@@ -22,6 +22,8 @@ export interface FundRecord {
   bookValuePerQuota?: number;
   holders?: number;
   months: Map<string, FundMonth>;
+  /** Último registro do arquivo "geral", só para conferência nos logs */
+  rawGeral?: Row;
 }
 
 const cnpjOf = (r: Row) => digits(r.CNPJ_Fundo_Classe || r.CNPJ_Fundo);
@@ -43,6 +45,7 @@ export function foldInformes(funds: Map<string, FundRecord>, geral: Row[], compl
     fund.segment = r.Segmento_Atuacao || fund.segment;
     fund.mandate = r.Mandato || fund.mandate;
     fund.administrator = r.Nome_Administrador || fund.administrator;
+    fund.rawGeral = r;
   }
 
   // Por mês, fica a versão mais recente do informe

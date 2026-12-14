@@ -262,6 +262,8 @@ export interface CompanySummary {
   dividendsPaid: number | null;
   equity: number | null;
   netDebt: number | null;
+  /** Partes do cálculo, só para conferência nos logs */
+  parts?: { annual: Flows; ytd?: Flows; ytdPrevious?: Flows; balanceDate: string; consolidated: boolean };
 }
 
 /**
@@ -282,11 +284,13 @@ export function summarize(annuals: Filing[], quarterlies: Filing[]): CompanySumm
   let basis: CompanySummary['basis'] = 'Anual';
   let flows = a;
   let balanceSource = annual;
+  let cur: Flows | undefined;
+  let prev: Flows | undefined;
 
   if (quarterly) {
     balanceSource = quarterly;
-    const cur = readFlows(quarterly, 'ultimo');
-    const prev = readFlows(quarterly, 'penultimo');
+    cur = readFlows(quarterly, 'ultimo');
+    prev = readFlows(quarterly, 'penultimo');
     // O acumulado comparativo precisa ser do mesmo ano do DFP para fechar 12 meses
     if (prev.end && prev.end.slice(0, 4) === year && cur.end) {
       basis = 'TTM';
@@ -322,6 +326,7 @@ export function summarize(annuals: Filing[], quarterlies: Filing[]): CompanySumm
     dividendsPaid: flows.dividendsPaid,
     equity: balance.equity,
     netDebt,
+    parts: { annual: a, ytd: cur, ytdPrevious: prev, balanceDate: balance.date, consolidated: balanceSource.consolidated },
   };
 }
 
