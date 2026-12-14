@@ -11,7 +11,7 @@ export interface FundamentalStock {
   dy: number; // Dividend Yield nos últimos 12 meses (%)
   roe: number; // Return on Equity (%)
   margemLiquida: number; // Margem Líquida (%)
-  dividaLiquidaEbitda: number; // Dívida Líquida / EBITDA
+  dividaLiquidaEbitda: number | null; // Dívida Líquida / EBITDA (null para bancos/seguradoras ou EBITDA negativo)
   lpa: number; // Lucro por Ação (R$)
   vpa: number; // Valor Patrimonial por Ação (R$)
   dpa12m: number; // Dividendos pagos por Ação em 12m (R$)
@@ -23,6 +23,8 @@ export interface FundamentalStock {
   scoreSaude: number; // Score de consistência fundamentalista de 0 a 10
   pontosPositivos: string[];
   pontosAtencao: string[];
+  base?: 'TTM' | 'Anual'; // Lucro, receita e dividendos: últimos 12 meses ou último ano fechado
+  periodoReferencia?: string; // Fim do período das demonstrações usadas (AAAA-MM-DD)
 }
 
 export type FiiSegment =
@@ -49,13 +51,16 @@ export interface FiiItem {
   dy12m: number; // % ao ano
   lastDividend: number; // R$ por cota
   lastDividendDate?: string;
-  vacanciaFisica: number; // %
-  vacanciaFinanceira: number; // %
-  numImoveis: number;
-  liquidezDiaria: number; // R$ diários
+  // Os campos opcionais abaixo não constam do informe mensal da CVM: ficam vazios nos dados gerados
+  vacanciaFisica?: number; // %
+  vacanciaFinanceira?: number; // %
+  numImoveis?: number;
+  liquidezDiaria?: number; // R$ diários
   patrimonioLiquido: number; // em R$
-  administrador: string;
+  administrador?: string;
+  cotistas?: number;
   pontosDestaque: string[];
+  periodoReferencia?: string; // Data do último informe mensal (AAAA-MM-DD)
 }
 
 export interface ScreenerFilterState {

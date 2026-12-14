@@ -79,7 +79,7 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
       f.ticker.toLowerCase().includes(q) ||
       f.name.toLowerCase().includes(q) ||
       f.segment.toLowerCase().includes(q) ||
-      f.administrador.toLowerCase().includes(q)
+      (f.administrador ?? '').toLowerCase().includes(q)
     ).slice(0, 3);
 
     // Filtrar Criptos

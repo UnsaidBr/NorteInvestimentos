@@ -15,7 +15,7 @@ export async function getScreenerStocks(
     list.sort((a, b) => b.grahamMargin - a.grahamMargin);
   } else if (filters.preset === 'bazin') {
     // Bazin: DY >= bazinYieldReq, Preço Teto > Preço Atual, dívida controlada
-    list = list.filter((s) => s.dy >= filters.bazinYieldReq && s.bazinDiscount > 0 && s.dividaLiquidaEbitda <= 3.0);
+    list = list.filter((s) => s.dy >= filters.bazinYieldReq && s.bazinDiscount > 0 && (s.dividaLiquidaEbitda == null || s.dividaLiquidaEbitda <= 3.0));
     list.sort((a, b) => b.bazinDiscount - a.bazinDiscount);
   } else if (filters.preset === 'greenblatt') {
     // Fórmula Mágica: ordenada pelo ranking combinado Greenblatt
@@ -78,7 +78,7 @@ export async function getScreenerStocks(
 export interface FiiOverviewMetrics {
   avgPvp: number;
   avgDy12m: number;
-  avgVacanciaFisica: number;
+  avgVacanciaFisica: number | null; // null quando os dados não trazem vacância
   totalFunds: number;
   totalMarketCap: number;
 }
@@ -109,17 +109,17 @@ export async function getFiisList(
   }
 
   if (maxVacancia !== undefined && maxVacancia < 100) {
-    list = list.filter((f) => f.vacanciaFisica <= maxVacancia);
+    // FIIs sem vacância informada não são descartados pelo filtro
+    list = list.filter((f) => f.vacanciaFisica == null || f.vacanciaFisica <= maxVacancia);
   }
 
   // Calcular overview metrics da lista total
   const total = FII_DATASET.length;
   const avgPvp = parseFloat((FII_DATASET.reduce((acc, f) => acc + f.pvp, 0) / total).toFixed(2));
   const avgDy12m = parseFloat((FII_DATASET.reduce((acc, f) => acc + f.dy12m, 0) / total).toFixed(1));
-  const brickFunds = FII_DATASET.filter((f) => f.type === 'Tijolo');
-  const avgVacanciaFisica = parseFloat(
-    (brickFunds.reduce((acc, f) => acc + f.vacanciaFisica, 0) / (brickFunds.length || 1)).toFixed(1)
-  );
+  const vacancias = FII_DATASET.filter((f) => f.type === 'Tijolo' && f.vacanciaFisica != null).map((f) => f.vacanciaFisica as number);
+  const avgVacanciaFisica =
+    vacancias.length > 0 ? parseFloat((vacancias.reduce((acc, v) => acc + v, 0) / vacancias.length).toFixed(1)) : null;
   const totalMarketCap = FII_DATASET.reduce((acc, f) => acc + f.patrimonioLiquido, 0);
 
   return {

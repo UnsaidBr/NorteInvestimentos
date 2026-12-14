@@ -14,8 +14,8 @@ import { AddPositionModal } from '../components/AddPositionModal';
 import { AssetLogo } from '../components/AssetLogo';
 import { DataSourceBadge } from '../components/DataSourceBadge';
 import { formatBRL, formatPercent, getFriendlyCompanyName } from '../utils/formatters';
-import { FII_DATASET } from '../data/fiiData';
-import { BASE_FUNDAMENTAL_STOCKS } from '../data/fundamentalData';
+import { FII_DATASET, FIIS_DATA_INFO } from '../data/fiiData';
+import { BASE_FUNDAMENTAL_STOCKS, STOCKS_DATA_INFO } from '../data/fundamentalData';
 import { MonthlyDividendProjectionChart } from '../components/MonthlyDividendProjectionChart';
 import { AssetAllocationDonutChart } from '../components/AssetAllocationDonutChart';
 import { MonthlyContributionGoal } from '../components/MonthlyContributionGoal';
@@ -330,7 +330,10 @@ export const PortfolioPage: React.FC = () => {
         badge="Ferramenta Analítica"
         breadcrumbs={[{ label: 'Minha Carteira' }]}
       />
-      <StaticReferenceNotice what="A valorização da carteira e a lista de ativos para cadastro" />
+      <StaticReferenceNotice
+        what="A valorização da carteira e a lista de ativos para cadastro"
+        generatedAt={STOCKS_DATA_INFO.generatedAt && FIIS_DATA_INFO.generatedAt}
+      />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6">
         

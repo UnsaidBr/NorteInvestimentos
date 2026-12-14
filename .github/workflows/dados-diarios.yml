@@ -1,0 +1,54 @@
+name: Dados diários (CVM + cotações)
+
+on:
+  schedule:
+    # 19h de Brasília, de segunda a sexta, depois do fechamento da B3
+    - cron: '0 22 * * 1-5'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/etl/**'
+      - '.github/workflows/dados-diarios.yml'
+
+concurrency:
+  group: dados-diarios-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # --legacy-peer-deps: o vite 8 pede um esbuild mais novo que o fixado no projeto
+      - run: npm ci --legacy-peer-deps
+
+      - name: Testes do robô
+        run: npm run test:etl
+
+      - name: Baixar e calcular os dados
+        env:
+          BRAPI_TOKEN: ${{ secrets.BRAPI_TOKEN }}
+        # Em pull requests só confere (--check); no agendamento grava os arquivos
+        run: npm run data:update -- ${{ github.event_name == 'pull_request' && '--check' || '' }}
+
+      - name: Publicar os dados no repositório
+        if: github.event_name != 'pull_request'
+        run: |
+          if git diff --quiet -- src/data/generated; then
+            echo "Sem mudanças nos dados."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/data/generated
+          git commit -m "dados: atualização diária $(date -u +%Y-%m-%d)"
+          git push

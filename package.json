@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "start": "tsx server.ts --prod",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "data:update": "tsx scripts/etl/build.ts",
+    "test:etl": "tsx --test scripts/etl/etl.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -35,6 +37,7 @@
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
     "esbuild": "^0.25.0",
+    "fflate": "^0.8.4",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2"

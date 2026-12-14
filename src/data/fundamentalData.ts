@@ -1,6 +1,16 @@
 import { FundamentalStock } from '../types/fundamental';
+import generatedStocks from './generated/stocks.json';
 
-export const BASE_FUNDAMENTAL_STOCKS: Array<Omit<FundamentalStock, 'grahamPrice' | 'grahamMargin' | 'bazinPrice' | 'bazinDiscount' | 'greenblattRank' | 'scoreSaude' | 'pontosPositivos' | 'pontosAtencao'>> = [
+type BaseStock = Omit<
+  FundamentalStock,
+  'grahamPrice' | 'grahamMargin' | 'bazinPrice' | 'bazinDiscount' | 'greenblattRank' | 'scoreSaude' | 'pontosPositivos' | 'pontosAtencao'
+>;
+
+/**
+ * Tabela de referência fixa, usada só enquanto o robô diário (scripts/etl) ainda não gerou
+ * src/data/generated/stocks.json. Os números abaixo NÃO são atualizados.
+ */
+const STATIC_FUNDAMENTAL_STOCKS: BaseStock[] = [
   {
     ticker: 'PETR4',
     name: 'Petróleo Brasileiro S.A. Petrobras',
@@ -399,11 +409,26 @@ export const BASE_FUNDAMENTAL_STOCKS: Array<Omit<FundamentalStock, 'grahamPrice'
   },
 ];
 
+const generated = generatedStocks as unknown as { generatedAt: string | null; source: string | null; items: BaseStock[] };
+const staticByTicker = new Map(STATIC_FUNDAMENTAL_STOCKS.map((s) => [s.ticker, s]));
+
+/** Ações exibidas no site: as geradas pelo robô diário (CVM + cotações) ou, sem elas, a tabela fixa. */
+export const BASE_FUNDAMENTAL_STOCKS: BaseStock[] =
+  generated.items.length > 0
+    ? generated.items.map((s) => ({ ...s, friendlyName: staticByTicker.get(s.ticker)?.friendlyName ?? s.friendlyName }))
+    : STATIC_FUNDAMENTAL_STOCKS;
+
+/** De onde vieram os números das ações: data da geração (null = tabela fixa). */
+export const STOCKS_DATA_INFO = {
+  generatedAt: generated.items.length > 0 ? generated.generatedAt : null,
+  source: generated.items.length > 0 ? generated.source : null,
+};
+
 /**
  * Calcula métricas fundamentadas: Graham, Bazin, Greenblatt e Checklist
  */
 export function calculateFundamentals(
-  stock: (typeof BASE_FUNDAMENTAL_STOCKS)[0],
+  stock: BaseStock,
   grahamMultiplier = 22.5,
   bazinYieldReq = 6.0
 ): FundamentalStock {
@@ -440,9 +465,9 @@ export function calculateFundamentals(
 
   if (pvp > 0 && pvp <= 1.5) pontosPositivos.push(`P/VP comedido de ${pvp}x (próximo ou abaixo do patrimônio líquido)`);
 
-  if (dividaLiquidaEbitda > 0 && dividaLiquidaEbitda <= 2.0) {
+  if (dividaLiquidaEbitda != null && dividaLiquidaEbitda > 0 && dividaLiquidaEbitda <= 2.0) {
     pontosPositivos.push(`Endividamento controlado com Dívida Líq./EBITDA de ${dividaLiquidaEbitda}x`);
-  } else if (dividaLiquidaEbitda > 3.0) {
+  } else if (dividaLiquidaEbitda != null && dividaLiquidaEbitda > 3.0) {
     pontosAtencao.push(`Alavancagem requer atenção: Dívida Líq./EBITDA de ${dividaLiquidaEbitda}x`);
   }
 
@@ -455,10 +480,10 @@ export function calculateFundamentals(
   if (dy >= 6) score += 1.0;
   if (pl > 0 && pl <= 12) score += 1.0;
   if (pvp > 0 && pvp <= 2.0) score += 0.5;
-  if (dividaLiquidaEbitda <= 2.5) score += 1.0;
+  if (dividaLiquidaEbitda == null || dividaLiquidaEbitda <= 2.5) score += 1.0;
   if (margemLiquida >= 10) score += 1.0;
   if (pl > 25) score -= 1.0;
-  if (dividaLiquidaEbitda > 3.5) score -= 1.5;
+  if (dividaLiquidaEbitda != null && dividaLiquidaEbitda > 3.5) score -= 1.5;
   const scoreSaude = Math.min(10, Math.max(1, parseFloat(score.toFixed(1))));
 
   return {
