@@ -530,7 +530,7 @@ export const ScreenerPage: React.FC = () => {
 
                           {/* Margem */}
                           <td className="py-3 px-3 text-right tabular-nums text-[#c2b9ac]">
-                            {stock.margemLiquida}%
+                            {stock.margemLiquida != null ? `${stock.margemLiquida}%` : '—'}
                           </td>
 
                           {/* Graham */}

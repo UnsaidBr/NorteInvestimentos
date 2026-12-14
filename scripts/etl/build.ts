@@ -13,9 +13,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseCsv, digits, Row } from './csv';
 import { addStatementRows, CompanySummary, Filing, Flows, isRelevant, listingsFromFca, Listing, pickFilings, Statement, summarize } from './companies';
-import { classify, distributions, foldInformes, FundRecord, tickerFromIsin } from './fiis';
+import { classify, distributions, foldComposition, foldInformes, FundRecord, tickerFromIsin } from './fiis';
 import { BrapiQuote, cvmUrls, download, fetchBrapiList, unzipText } from './sources';
-import { buildFii, buildStock, GeneratedFii, GeneratedStock } from './indicators';
+import { buildFii, buildStock, companyMarketCap, GeneratedFii, GeneratedStock } from './indicators';
 
 const CHECK_ONLY = process.argv.includes('--check');
 const OUT_DIR = path.resolve('src/data/generated');
@@ -93,6 +93,7 @@ async function loadFunds(year: number): Promise<Map<string, FundRecord>> {
       readCsvFromZip(zip, `inf_mensal_fii_geral_${y}.csv`),
       readCsvFromZip(zip, `inf_mensal_fii_complemento_${y}.csv`)
     );
+    foldComposition(funds, readCsvFromZip(zip, `inf_mensal_fii_ativo_passivo_${y}.csv`));
     log(`Informe de FII ${y}: lido`);
   }
   return funds;
@@ -161,7 +162,7 @@ async function main() {
     const summary = summaries.get(listing.cnpj);
     for (const ticker of listing.tickers) {
       const quote = quotes.get(ticker);
-      const result = buildStock(ticker, listing, summary, quote);
+      const result = buildStock(ticker, listing, summary, quote, companyMarketCap(listing, quotes));
       if (SAMPLE.includes(ticker)) diagnostics.set(ticker, describeStock(ticker, listing, summary, quote, result));
       if ('skip' in result) skipped[result.skip] = (skipped[result.skip] ?? 0) + 1;
       else stocks.push(result);
@@ -184,7 +185,7 @@ async function main() {
       diagnostics.set(
         ticker,
         `${ticker} | ${'skip' in result ? `IGNORADO: ${result.skip}` : `pvp ${result.pvp} dy ${result.dy12m} ult ${result.lastDividend} seg ${result.segment}/${result.type}`} | ` +
-          `brapi "${quotes.get(ticker)?.name ?? '-'}" | ` +
+          `brapi "${quotes.get(ticker)?.name ?? '-'}" | composição ${JSON.stringify(fund.composition ?? null)} | ` +
           Object.entries(g)
             .filter(([k]) => !/CNPJ|Data_Referencia|Versao|Endereco|Telefone|Email|Site|Logradouro|Bairro|Cidade|CEP|UF|Complemento|Numero/i.test(k))
             .map(([k, v]) => `${k}=${v}`)

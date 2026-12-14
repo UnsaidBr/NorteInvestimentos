@@ -471,8 +471,8 @@ export function calculateFundamentals(
     pontosAtencao.push(`Alavancagem requer atenção: Dívida Líq./EBITDA de ${dividaLiquidaEbitda}x`);
   }
 
-  if (margemLiquida >= 15) pontosPositivos.push(`Margem líquida expressiva de ${margemLiquida}%`);
-  else if (margemLiquida < 5) pontosAtencao.push(`Margem líquida apertada de ${margemLiquida}%`);
+  if (margemLiquida != null && margemLiquida >= 15) pontosPositivos.push(`Margem líquida expressiva de ${margemLiquida}%`);
+  else if (margemLiquida != null && margemLiquida < 5) pontosAtencao.push(`Margem líquida apertada de ${margemLiquida}%`);
 
   // Score de Saúde (0 a 10)
   let score = 5;
@@ -481,7 +481,7 @@ export function calculateFundamentals(
   if (pl > 0 && pl <= 12) score += 1.0;
   if (pvp > 0 && pvp <= 2.0) score += 0.5;
   if (dividaLiquidaEbitda == null || dividaLiquidaEbitda <= 2.5) score += 1.0;
-  if (margemLiquida >= 10) score += 1.0;
+  if (margemLiquida != null && margemLiquida >= 10) score += 1.0;
   if (pl > 25) score -= 1.0;
   if (dividaLiquidaEbitda != null && dividaLiquidaEbitda > 3.5) score -= 1.5;
   const scoreSaude = Math.min(10, Math.max(1, parseFloat(score.toFixed(1))));

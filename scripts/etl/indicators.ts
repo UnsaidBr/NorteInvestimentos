@@ -16,7 +16,7 @@ export interface GeneratedStock {
   pvp: number;
   dy: number;
   roe: number;
-  margemLiquida: number;
+  margemLiquida: number | null;
   dividaLiquidaEbitda: number | null;
   lpa: number;
   vpa: number;
@@ -84,22 +84,32 @@ export function prettyFundName(raw: string): string {
   return prettyName(cleaned || raw);
 }
 
+/**
+ * Valor de mercado da companhia. A brapi informa o valor da empresa inteira em cada ticker
+ * (PETR3 e PETR4 trazem o mesmo número); units costumam vir sem ele, então usamos o de
+ * outro ticker da mesma empresa.
+ */
+export function companyMarketCap(listing: Listing, quotes: Map<string, BrapiQuote>): number | null {
+  const caps = listing.tickers.map((t) => quotes.get(t)?.market_cap ?? 0).filter((v) => v > 0);
+  return caps.length ? Math.max(...caps) : null;
+}
+
 export function buildStock(
   ticker: string,
   listing: Listing,
   summary: CompanySummary | undefined,
-  quote: BrapiQuote | undefined
+  quote: BrapiQuote | undefined,
+  marketCap: number | null = quote?.market_cap ?? null
 ): GeneratedStock | Skip {
   if (!quote || !quote.close || quote.close <= 0) return { skip: 'sem cotação' };
-  if (!quote.market_cap || quote.market_cap <= 0) return { skip: 'sem valor de mercado' };
+  if (!marketCap || marketCap <= 0) return { skip: 'sem valor de mercado' };
   if (!summary) return { skip: 'sem demonstrações' };
   const { netIncome, equity, revenue, dividendsPaid, ebitda, netDebt } = summary;
-  if (netIncome == null || equity == null || equity === 0 || revenue == null || revenue <= 0) {
+  if (netIncome == null || equity == null || equity === 0) {
     return { skip: 'demonstrações incompletas' };
   }
 
   const price = quote.close;
-  const marketCap = quote.market_cap;
   const dividends = dividendsPaid ?? 0;
 
   return {
@@ -114,7 +124,7 @@ export function buildStock(
     pvp: round(marketCap / equity),
     dy: round((dividends / marketCap) * 100, 1),
     roe: round((netIncome / equity) * 100, 1),
-    margemLiquida: round((netIncome / revenue) * 100, 1),
+    margemLiquida: revenue != null && revenue > 0 ? round((netIncome / revenue) * 100, 1) : null,
     dividaLiquidaEbitda: ebitda != null && ebitda > 0 && netDebt != null ? round(netDebt / ebitda) : null,
     // Valores por ação derivados do valor de mercado, para funcionar também com units e várias classes
     lpa: round((price * netIncome) / marketCap),

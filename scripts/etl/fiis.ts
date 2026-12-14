@@ -24,6 +24,50 @@ export interface FundRecord {
   months: Map<string, FundMonth>;
   /** Último registro do arquivo "geral", só para conferência nos logs */
   rawGeral?: Row;
+  /** Composição dos investimentos no último informe (R$) */
+  composition?: { realEstate: number; paper: number; fundQuotas: number; month: string };
+}
+
+const sum = (r: Row, cols: string[]) => cols.reduce((acc, c) => acc + Math.max(0, toNumber(r[c]) ?? 0), 0);
+const REAL_ESTATE_PARTS = [
+  'Terrenos',
+  'Imoveis_Renda_Acabados',
+  'Imoveis_Renda_Construcao',
+  'Imoveis_Venda_Acabados',
+  'Imoveis_Venda_Construcao',
+  'Outros_Direitos_Reais',
+];
+const SPE = ['Acoes_Sociedades_Atividades_FII', 'Cotas_Sociedades_Atividades_FII'];
+const PAPER = [
+  'CRI',
+  'CRI_CRA',
+  'LCI',
+  'LCI_LCA',
+  'Letras_Hipotecarias',
+  'LIG',
+  'Debentures',
+  'Cedulas_Debentures',
+  'Notas_Promissorias',
+  'Certificados_Deposito_Valores_Mobiliarios',
+];
+
+/** Lê o arquivo "ativo_passivo": quanto do fundo está em imóveis, em títulos (CRI etc.) e em cotas de FII. */
+export function foldComposition(funds: Map<string, FundRecord>, ativoPassivo: Row[]): void {
+  const best = new Map<string, string>();
+  for (const r of ativoPassivo) {
+    const fund = funds.get(cnpjOf(r));
+    if (!fund || !r.Data_Referencia) continue;
+    const stamp = stampOf(r);
+    if ((best.get(fund.cnpj) ?? '') > stamp) continue;
+    best.set(fund.cnpj, stamp);
+    const parts = sum(r, REAL_ESTATE_PARTS);
+    fund.composition = {
+      realEstate: Math.max(toNumber(r.Direitos_Bens_Imoveis) ?? 0, parts) + sum(r, SPE),
+      paper: sum(r, PAPER),
+      fundQuotas: sum(r, ['FII']),
+      month: r.Data_Referencia.slice(0, 7),
+    };
+  }
 }
 
 const cnpjOf = (r: Row) => digits(r.CNPJ_Fundo_Classe || r.CNPJ_Fundo);
@@ -122,15 +166,33 @@ export type FiiSegment =
   | 'Outros';
 export type FiiType = 'Tijolo' | 'Papel' | 'FoF' | 'Fiagro' | 'Híbrido';
 
+/** Segmento de tijolo pelo que o fundo informa à CVM ("Multicategoria" e afins viram "Outros"). */
+function brickSegment(seg: string): FiiSegment {
+  if (/log[ií]stic/i.test(seg)) return 'Logística';
+  if (/lajes|escrit/i.test(seg)) return 'Lajes Corporativas';
+  if (/shopping/i.test(seg)) return 'Shoppings';
+  if (/ag[eê]ncia|varejo|renda urbana|educa|hospital|hotel/i.test(seg)) return 'Renda Urbana';
+  return 'Outros';
+}
+
+/**
+ * Tipo e segmento do FII. A composição da carteira (imóveis × títulos × cotas de FII) decide o
+ * tipo, porque o segmento declarado à CVM nem sempre bate com o que o fundo tem.
+ */
 export function classify(fund: FundRecord): { segment: FiiSegment; type: FiiType } {
   const seg = fund.segment ?? '';
   const name = (fund.name ?? '').toUpperCase();
+  const c = fund.composition;
+  const total = c ? c.realEstate + c.paper + c.fundQuotas : 0;
+  if (c && total > 0) {
+    if (c.fundQuotas / total >= 0.6) return { segment: 'Fundos de Fundos (FoF)', type: 'FoF' };
+    if (c.paper / total >= 0.6) return { segment: 'Papel / CRIs', type: 'Papel' };
+    if (c.realEstate / total >= 0.6) return { segment: brickSegment(seg), type: 'Tijolo' };
+    return { segment: 'Outros', type: 'Híbrido' };
+  }
+  // Sem composição informada: nome e segmento declarado
   if (/\bFOF\b|FUNDO DE FUNDOS|FUNDOS DE FUNDOS/.test(name)) return { segment: 'Fundos de Fundos (FoF)', type: 'FoF' };
   if (/t[ií]tulos|val\.? ?mob|receb[ií]veis|\bcri\b/i.test(seg)) return { segment: 'Papel / CRIs', type: 'Papel' };
-  if (/log[ií]stic/i.test(seg)) return { segment: 'Logística', type: 'Tijolo' };
-  if (/lajes|escrit/i.test(seg)) return { segment: 'Lajes Corporativas', type: 'Tijolo' };
-  if (/shopping/i.test(seg)) return { segment: 'Shoppings', type: 'Tijolo' };
-  if (/ag[eê]ncia|varejo|renda urbana|educa|hospital|hotel/i.test(seg)) return { segment: 'Renda Urbana', type: 'Tijolo' };
   if (/h[ií]brido/i.test(seg)) return { segment: 'Outros', type: 'Híbrido' };
-  return { segment: 'Outros', type: 'Tijolo' };
+  return { segment: brickSegment(seg), type: 'Tijolo' };
 }

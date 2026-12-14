@@ -5,8 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { decodeText, parseCsv, Row } from './csv';
 import { addStatementRows, Filing, listingsFromFca, pickFilings, Statement, summarize, trailing } from './companies';
-import { classify, distributions, foldInformes, FundRecord, tickerFromIsin } from './fiis';
-import { buildFii, buildStock, prettyFundName, prettyName } from './indicators';
+import { classify, distributions, foldComposition, foldInformes, FundRecord, tickerFromIsin } from './fiis';
+import { buildFii, buildStock, companyMarketCap, prettyFundName, prettyName } from './indicators';
 
 const base = {
   CNPJ_CIA: '33.000.167/0001-01',
@@ -222,4 +222,42 @@ test('CSV em Latin-1 e nomes', () => {
   assert.equal(prettyName('BANCO DO BRASIL S.A.'), 'Banco do Brasil');
   assert.equal(prettyFundName('KINEA RENDA IMOBILIÁRIA FUNDO DE INVESTIMENTO IMOBILIÁRIO - FII'), 'Kinea Renda Imobiliária');
   assert.equal(prettyFundName('FII MAXI RENDA RL'), 'Maxi Renda');
+});
+
+test('lucro da controladora zerado: usa o total', () => {
+  const rows = {
+    ...annualRows,
+    DRE: annualRows.DRE.map((r) => (r.CD_CONTA === '3.11.01' ? { ...r, VL_CONTA: '0' } : r)),
+  };
+  const s = summarize(build(rows).get('9512')!, [])!;
+  assert.equal(s.netIncome, 200_000);
+});
+
+test('unit sem valor de mercado usa o da companhia; holding sem receita fica sem margem', () => {
+  const s = summarize(build(annualRows).get('9512')!, [])!;
+  const listing = { cnpj: s.cnpj, tickers: ['TAEE3', 'TAEE11'] };
+  const quotes = new Map([
+    ['TAEE3', { stock: 'TAEE3', close: 10, change: 0, volume: 0, market_cap: 1_800_000 }],
+    ['TAEE11', { stock: 'TAEE11', close: 30, change: 0, volume: 0, market_cap: null }],
+  ]);
+  assert.equal(companyMarketCap(listing, quotes), 1_800_000);
+  const unit = buildStock('TAEE11', listing, { ...s, revenue: 0 }, quotes.get('TAEE11'), companyMarketCap(listing, quotes));
+  assert.ok(!('skip' in unit));
+  assert.equal(unit.pl, 10);
+  assert.equal(unit.lpa, 3); // preço da unit / P/L
+  assert.equal(unit.margemLiquida, null);
+});
+
+test('FII classificado pela composição da carteira, não só pelo segmento declarado', () => {
+  const funds = new Map<string, FundRecord>([
+    ['97521225000125', { cnpj: '97521225000125', segment: 'Logística', months: new Map() }],
+    ['11728688000147', { cnpj: '11728688000147', segment: 'Multicategoria', months: new Map() }],
+  ]);
+  const ap = (cnpj: string, o: Partial<Row>): Row => ({ CNPJ_Fundo_Classe: cnpj, Data_Referencia: '2026-10-01', Versao: '1', ...o });
+  foldComposition(funds, [
+    ap('97.521.225/0001-25', { CRI: '3000000000', Imoveis_Renda_Acabados: '100000000' }),
+    ap('11.728.688/0001-47', { Direitos_Bens_Imoveis: '5000000000', Imoveis_Renda_Acabados: '5000000000', CRI: '200000000' }),
+  ]);
+  assert.deepEqual(classify(funds.get('97521225000125')!), { segment: 'Papel / CRIs', type: 'Papel' });
+  assert.deepEqual(classify(funds.get('11728688000147')!), { segment: 'Outros', type: 'Tijolo' });
 });

@@ -65,7 +65,7 @@ export async function getScreenerStocks(
   }
 
   if (filters.minMargem > 0) {
-    list = list.filter((s) => s.margemLiquida >= filters.minMargem);
+    list = list.filter((s) => s.margemLiquida != null && s.margemLiquida >= filters.minMargem);
   }
 
   if (filters.minVolume > 0) {

@@ -10,7 +10,7 @@ export interface FundamentalStock {
   pvp: number; // Preço / Valor Patrimonial
   dy: number; // Dividend Yield nos últimos 12 meses (%)
   roe: number; // Return on Equity (%)
-  margemLiquida: number; // Margem Líquida (%)
+  margemLiquida: number | null; // Margem Líquida (%) (null quando a receita não se aplica, ex.: holdings de seguros)
   dividaLiquidaEbitda: number | null; // Dívida Líquida / EBITDA (null para bancos/seguradoras ou EBITDA negativo)
   lpa: number; // Lucro por Ação (R$)
   vpa: number; // Valor Patrimonial por Ação (R$)

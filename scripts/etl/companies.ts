@@ -184,7 +184,8 @@ export function readFlows(f: Filing, order: Line['order']): Flows {
     const parent = dre.lines.find(
       (l) => l.code.startsWith(total.code + '.') && /controladora/i.test(l.label) && !/n[aã]o controlador/i.test(l.label)
     );
-    if (parent) netIncome = parent.value;
+    // Algumas empresas deixam a linha da controladora zerada: nesse caso vale o total
+    if (parent && (parent.value !== 0 || total.value === 0)) netIncome = parent.value;
   }
 
   // Depreciação e amortização somadas de volta no fluxo de caixa operacional (método indireto)
