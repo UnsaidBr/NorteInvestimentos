@@ -1,6 +1,11 @@
 import { FiiItem } from '../types/fundamental';
+import generatedFiis from './generated/fiis.json';
 
-export const FII_DATASET: FiiItem[] = [
+/**
+ * Tabela de referência fixa, usada só enquanto o robô diário (scripts/etl) ainda não gerou
+ * src/data/generated/fiis.json. Os números abaixo NÃO são atualizados.
+ */
+const STATIC_FII_DATASET: FiiItem[] = [
   // Tijolo - Logística
   {
     ticker: 'HGLG11',
@@ -481,3 +486,14 @@ export const FII_DATASET: FiiItem[] = [
     ],
   },
 ];
+
+const generated = generatedFiis as unknown as { generatedAt: string | null; source: string | null; items: FiiItem[] };
+
+/** FIIs exibidos no site: os gerados pelo robô diário (informe mensal da CVM + cotações) ou, sem eles, a tabela fixa. */
+export const FII_DATASET: FiiItem[] = generated.items.length > 0 ? generated.items : STATIC_FII_DATASET;
+
+/** De onde vieram os números dos FIIs: data da geração (null = tabela fixa). */
+export const FIIS_DATA_INFO = {
+  generatedAt: generated.items.length > 0 ? generated.generatedAt : null,
+  source: generated.items.length > 0 ? generated.source : null,
+};

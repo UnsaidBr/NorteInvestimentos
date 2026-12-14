@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { PageHeader } from '../components/PageHeader';
 import { StaticReferenceNotice } from '../components/StaticReferenceNotice';
+import { STOCKS_DATA_INFO } from '../data/fundamentalData';
 import { APP_NAME } from '../constants/config';
 import { FundamentalStock, ScreenerFilterState } from '../types/fundamental';
 import { getScreenerStocks } from '../services/fundamentalService';
@@ -159,7 +160,10 @@ export const ScreenerPage: React.FC = () => {
           <span>Ir para Painel de FIIs →</span>
         </Link>
       </PageHeader>
-      <StaticReferenceNotice what="O Rastreador (incluindo as fórmulas de Graham, Bazin e Greenblatt)" />
+      <StaticReferenceNotice
+        what="O Rastreador (incluindo as fórmulas de Graham, Bazin e Greenblatt)"
+        generatedAt={STOCKS_DATA_INFO.generatedAt}
+      />
 
       <div className="py-12 sm:py-16 bg-[#0b0a09]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
@@ -526,7 +530,7 @@ export const ScreenerPage: React.FC = () => {
 
                           {/* Margem */}
                           <td className="py-3 px-3 text-right tabular-nums text-[#c2b9ac]">
-                            {stock.margemLiquida}%
+                            {stock.margemLiquida != null ? `${stock.margemLiquida}%` : '—'}
                           </td>
 
                           {/* Graham */}

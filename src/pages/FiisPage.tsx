@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { PageHeader } from '../components/PageHeader';
 import { StaticReferenceNotice } from '../components/StaticReferenceNotice';
+import { FIIS_DATA_INFO } from '../data/fiiData';
 import { APP_NAME } from '../constants/config';
 import { FiiItem, FiiSegment, FiiType } from '../types/fundamental';
 import { getFiisList, FiiOverviewMetrics } from '../services/fundamentalService';
@@ -82,7 +83,7 @@ export const FiisPage: React.FC = () => {
           f.friendlyName.toLowerCase().includes(q) ||
           f.name.toLowerCase().includes(q) ||
           f.segment.toLowerCase().includes(q) ||
-          f.administrador.toLowerCase().includes(q)
+          (f.administrador ?? '').toLowerCase().includes(q)
       );
     }
 
@@ -141,7 +142,7 @@ export const FiisPage: React.FC = () => {
           <span>Ir para Rastreador Fundamentalista →</span>
         </Link>
       </PageHeader>
-      <StaticReferenceNotice what="O Painel de FIIs" />
+      <StaticReferenceNotice what="O Painel de FIIs" generatedAt={FIIS_DATA_INFO.generatedAt} />
 
       <div className="py-12 sm:py-16 bg-[#0b0a09]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
@@ -177,7 +178,7 @@ export const FiisPage: React.FC = () => {
                 Vacância Física (Tijolo)
               </span>
               <div className="text-2xl font-serif font-bold text-[#f0d9a8] tabular-nums">
-                {overview.avgVacanciaFisica}%
+                {overview.avgVacanciaFisica != null ? `${overview.avgVacanciaFisica}%` : '—'}
               </div>
               <span className="text-[11px] font-mono text-[#8c8273]">
                 Média dos galpões e shoppings
@@ -413,17 +414,17 @@ export const FiisPage: React.FC = () => {
 
                           {/* Vacância Física */}
                           <td className="py-3 px-3 text-right tabular-nums text-[#c2b9ac]">
-                            {fii.type === 'Tijolo' ? `${fii.vacanciaFisica}%` : '—'}
+                            {fii.type === 'Tijolo' && fii.vacanciaFisica != null ? `${fii.vacanciaFisica}%` : '—'}
                           </td>
 
                           {/* Imóveis */}
                           <td className="py-3 px-3 text-right tabular-nums text-[#8c8273]">
-                            {fii.numImoveis > 0 ? fii.numImoveis : 'Papel/Ativos'}
+                            {fii.numImoveis == null ? '—' : fii.numImoveis > 0 ? fii.numImoveis : 'Papel/Ativos'}
                           </td>
 
                           {/* Liquidez */}
                           <td className="py-3 px-4 text-right tabular-nums text-[#8c8273]">
-                            {formatBRL(fii.liquidezDiaria)}
+                            {fii.liquidezDiaria != null ? formatBRL(fii.liquidezDiaria) : '—'}
                           </td>
                         </tr>
                       );
@@ -506,7 +507,7 @@ export const FiisPage: React.FC = () => {
               <div className="p-3 rounded-[10px] bg-[#1c1916] border border-[#d4af6a]/15">
                 <div className="text-[#8c8273]">Vacância Física</div>
                 <div className="text-sm font-bold text-[#f5efe6] mt-0.5">
-                  {selectedFii.type === 'Tijolo' ? `${selectedFii.vacanciaFisica}%` : 'N/A'}
+                  {selectedFii.type !== 'Tijolo' ? 'N/A' : selectedFii.vacanciaFisica != null ? `${selectedFii.vacanciaFisica}%` : '—'}
                 </div>
               </div>
             </div>
@@ -530,7 +531,7 @@ export const FiisPage: React.FC = () => {
             <div className="p-4 rounded-[12px] bg-[#1c1916] border border-[#d4af6a]/15 text-xs font-mono space-y-1.5">
               <div className="flex justify-between">
                 <span className="text-[#8c8273]">Administrador:</span>
-                <span className="text-[#f5efe6]">{selectedFii.administrador}</span>
+                <span className="text-[#f5efe6]">{selectedFii.administrador ?? '—'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[#8c8273]">Patrimônio Líquido:</span>
@@ -538,7 +539,7 @@ export const FiisPage: React.FC = () => {
               </div>
               <div className="flex justify-between">
                 <span className="text-[#8c8273]">Quantidade de Ativos:</span>
-                <span className="text-[#f5efe6]">{selectedFii.numImoveis > 0 ? `${selectedFii.numImoveis} imóveis` : 'Carteira de títulos'}</span>
+                <span className="text-[#f5efe6]">{selectedFii.numImoveis == null ? '—' : selectedFii.numImoveis > 0 ? `${selectedFii.numImoveis} imóveis` : 'Carteira de títulos'}</span>
               </div>
             </div>
 
